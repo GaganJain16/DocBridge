@@ -1,0 +1,1817 @@
+<!DOCTYPE html>
+<!--
+  DocBridge - find doctors and book appointments (college project)
+  Single file: HTML + CSS + JavaScript, no frameworks, no backend.
+  - Two kinds of users: patients (find, book, reschedule, review) and doctors (manage requests).
+  - Data lives in the browser (localStorage), doctors are sample data.
+  - Try the "demo patient" / "demo doctor" links on the home page.
+-->
+<html lang="en">
+<head><meta charset="utf-8"><title>DocBridge – Find doctors, book appointments</title>
+<meta name="color-scheme" content="light"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+
+/* colours follow the 60-30-10 rule: */
+/* 60% pale ice blue (--ice) = page background */
+/* 30% off-white (--paper) = cards, panels, header */
+/* 10% teal (--ac) = buttons, links, highlights */
+/* light mode only, no dark theme on purpose */
+:root {
+  color-scheme: light;
+  --ice: #E8F2FA;
+  --paper: #FBFAF6;
+  --ink: #17303F;
+  --mut: #58707F;
+  --line: #CFE0EC;
+  --ac: #19647F;
+  --on: #FFFFFF;
+  --soft: #D9EAF6;
+  --warn: #B45309;
+  --gold: #C98A00;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top,0px);
+  padding-bottom: env(safe-area-inset-bottom,0px);
+}
+
+*, *::before, *::after {
+  box-sizing: inherit;
+}
+
+html {
+  scroll-padding-top: env(safe-area-inset-top,0px);
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--ice);
+  color: var(--ink);
+  font: 16px/1.55 'DM Sans',system-ui,sans-serif;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top,0px);
+  background: var(--ice);
+  z-index: 30;
+}
+
+h1, h2, h3 {
+  font-family: Fraunces,Georgia,serif;
+  line-height: 1.15;
+  margin: 0 0 .5rem;
+}
+
+h1 {
+  font-size: clamp(2.1rem,5vw,3.3rem);
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+  margin-top: 1.1rem;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.logo.big {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 14px;
+}
+
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+
+/* sticky top bar (blurred so content scrolls under it) */
+header {
+  position: sticky;
+  top: env(safe-area-inset-top,0px);
+  z-index: 20;
+  background: color-mix(in srgb,var(--ice) 90%,transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 1.45rem Fraunces,Georgia,serif;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  margin-right: auto;
+}
+
+.brand b {
+  color: var(--ac);
+}
+
+.nl {
+  background: none;
+  border: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 500;
+  color: var(--mut);
+  cursor: pointer;
+}
+
+.nl:hover, .nl.on {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+#nl {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+#app {
+  padding-top: 28px;
+  padding-bottom: 56px;
+}
+
+#app>* {
+  animation: in .45s both;
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+
+/* cards are the off-white 30% */
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px;
+}
+
+
+/* main button style (.ghost = outlined version, .sm = small) */
+.btn {
+  background: var(--ac);
+  color: var(--on);
+  border: 1.5px solid var(--ac);
+  border-radius: 12px;
+  padding: 11px 20px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter .2s,transform .2s;
+}
+
+.btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--ac);
+}
+
+.sm {
+  padding: 7px 14px;
+  font-size: .9rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ac);
+  outline-offset: 2px;
+}
+
+.m {
+  color: var(--mut);
+}
+
+.gold {
+  color: var(--gold);
+}
+
+.c {
+  text-align: center;
+}
+
+.full {
+  grid-column: 1/-1;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.g {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+label, .lb {
+  display: grid;
+  gap: 4px;
+  font-size: .85rem;
+  font-weight: 500;
+  color: var(--mut);
+}
+
+input, select, textarea {
+  background: var(--ice);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  width: 100%;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--ac);
+  outline: 0;
+}
+
+.tm {
+  display: flex;
+  gap: 6px;
+}
+
+.pf {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  color: var(--ink);
+}
+
+
+/* landing page: text + illustration on the left, sign-up card on the right */
+.hero {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 36px;
+  align-items: start;
+}
+
+.lead {
+  font-size: 1.15rem;
+  color: var(--mut);
+  max-width: 46ch;
+}
+
+.ft {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ft li::before {
+  content: "✓";
+  color: var(--ac);
+  font-weight: 700;
+  margin-right: 10px;
+}
+
+.roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.role {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--ice);
+  cursor: pointer;
+  transition: .2s;
+}
+
+.role span {
+  font-size: 1.5rem;
+}
+
+.role small {
+  color: var(--mut);
+}
+
+.role:hover {
+  border-color: var(--ac);
+}
+
+.role.on {
+  border-color: var(--ac);
+  background: var(--soft);
+}
+
+.how {
+  margin-top: 56px;
+}
+
+.hw {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 26px;
+  margin-top: 14px;
+}
+
+.hw ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.hw li button {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  background: none;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.hw li button.on {
+  background: var(--soft);
+  border-color: var(--ac);
+}
+
+.hw i {
+  font-style: normal;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ac);
+  color: var(--on);
+  display: grid;
+  place-items: center;
+  font-size: .85rem;
+  flex: none;
+}
+
+.hp {
+  animation: in .4s both;
+}
+
+.big {
+  font-size: 2.8rem;
+}
+
+.hp ul {
+  padding-left: 20px;
+  color: var(--mut);
+}
+
+
+/* chips = rounded filter buttons (specialities, time slots) */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 8px 15px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  cursor: pointer;
+  transition: .2s;
+}
+
+.chip:hover {
+  border-color: var(--ac);
+}
+
+.chip.on {
+  background: var(--ac);
+  color: var(--on);
+  border-color: var(--ac);
+}
+
+
+/* grid of doctor cards on the Find page */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(250px,1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.dc {
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform .25s,box-shadow .25s;
+}
+
+.dc:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 30px -16px rgba(11,60,80,.4);
+}
+
+.dc img {
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  display: block;
+}
+
+.dc .in {
+  padding: 16px;
+  display: grid;
+  gap: 4px;
+}
+
+.dc h3 {
+  margin: 4px 0 0;
+}
+
+
+/* little badges for status (pending / confirmed / completed / cancelled) */
+.pill {
+  display: inline-block;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: .78rem;
+  font-weight: 700;
+  background: var(--soft);
+  color: var(--ac);
+}
+
+.pill.pending {
+  background: color-mix(in srgb,var(--warn) 18%,transparent);
+  color: var(--warn);
+}
+
+.pill.cancelled {
+  background: var(--line);
+  color: var(--mut);
+}
+
+.empty {
+  text-align: center;
+  padding: 34px;
+  color: var(--mut);
+}
+
+
+/* number cards at the top of the dashboards */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+
+.stats b {
+  display: block;
+  font: 700 1.9rem Fraunces,serif;
+  color: var(--ac);
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 26px;
+}
+
+.cols .card {
+  margin-bottom: 12px;
+}
+
+.prof {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+
+.prof img {
+  width: 140px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 14px;
+  flex: none;
+}
+
+.pl {
+  line-height: 1.5;
+}
+
+.rv {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.row2 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.row2 select {
+  width: auto;
+}
+
+.st {
+  display: flex;
+}
+
+.st button {
+  background: none;
+  border: 0;
+  font-size: 1.7rem;
+  color: var(--line);
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.st button.on {
+  color: var(--gold);
+}
+
+
+/* one appointment card on the patient dashboard */
+.ap {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.ap>img {
+  width: 84px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 12px;
+  flex: none;
+}
+
+.ap>div {
+  flex: 1;
+}
+
+.note {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 10px;
+}
+
+
+/* popup (modal) overlay */
+.ov {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10,30,42,.5);
+  backdrop-filter: blur(5px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+
+.ov.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal {
+  width: 100%;
+  max-width: 780px;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 0;
+  transform: translateY(28px) scale(.95);
+  transition: transform .4s cubic-bezier(.2,.8,.2,1);
+}
+
+.ov.on .modal {
+  transform: none;
+}
+
+.mg {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+}
+
+.ph {
+  position: relative;
+  background: var(--soft);
+}
+
+.ph img {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  object-fit: cover;
+  display: block;
+}
+
+.wm {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 36px;
+  height: 36px;
+}
+
+.mb {
+  position: relative;
+  padding: 26px;
+}
+
+.x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ice);
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.facts div {
+  background: var(--ice);
+  border-radius: 12px;
+  padding: 10px;
+  font-size: .82rem;
+  color: var(--mut);
+}
+
+.facts b {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.sticky {
+  position: sticky;
+  bottom: -26px;
+  margin: 16px -26px -26px;
+  padding: 14px 26px;
+  background: linear-gradient(transparent,var(--paper) 35%);
+}
+
+.sticky .btn {
+  width: 100%;
+}
+
+.done {
+  text-align: center;
+  padding: 20px;
+}
+
+
+/* small message that pops up at the bottom */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom,0px));
+  transform: translate(-50%,20px);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 18px;
+  border-radius: 12px;
+  opacity: 0;
+  transition: .3s;
+  z-index: 60;
+}
+
+.toast.on {
+  opacity: 1;
+  transform: translate(-50%,0);
+}
+
+.foot {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-bottom: 36px;
+  color: var(--mut);
+  font-size: .85rem;
+}
+
+
+/* phone layout: everything stacks into one column */
+@media (max-width:780px) {
+  .hero, .hw, .cols, .mg {
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .g {
+    grid-template-columns: 1fr;
+  }
+  .prof {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ph img {
+    height: 220px;
+  }
+}
+
+body {
+  font-size: 14.5px;
+}
+
+h1 {
+  font-size: clamp(1.8rem,4.2vw,2.5rem);
+  letter-spacing: -.01em;
+}
+
+h2 {
+  font-size: 1.2rem;
+}
+
+h3 {
+  font-size: .98rem;
+}
+
+.brand {
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.brand .logo {
+  width: 34px;
+  height: 34px;
+}
+
+.logo.big {
+  width: 56px;
+  height: 56px;
+}
+
+.lead {
+  font-size: 1rem;
+}
+
+#app {
+  padding-top: 20px;
+}
+
+.card {
+  padding: 16px;
+  border-radius: 16px;
+}
+
+.btn {
+  padding: 9px 16px;
+  font-size: .92rem;
+}
+
+.chip {
+  padding: 6px 12px;
+  font-size: .88rem;
+}
+
+input, select, textarea {
+  padding: 8px 10px;
+  font-size: .9rem;
+}
+
+label, .lb {
+  font-size: .8rem;
+}
+
+.g {
+  gap: 10px;
+}
+
+.role {
+  padding: 11px;
+}
+
+.role span {
+  font-size: 1.2rem;
+}
+
+.hero {
+  gap: 48px;
+}
+
+.hw {
+  grid-template-columns: 230px 1fr;
+}
+
+.big {
+  font-size: 2.2rem;
+}
+
+.grid {
+  grid-template-columns: repeat(auto-fill,minmax(225px,1fr));
+  gap: 16px;
+}
+
+.dc img {
+  height: 140px;
+  transition: transform .6s cubic-bezier(.2,.8,.2,1);
+}
+
+.dc:hover img {
+  transform: scale(1.05);
+}
+
+.dc .in {
+  padding: 13px;
+}
+
+.grid>.dc {
+  animation: in .55s cubic-bezier(.2,.8,.2,1) both;
+  animation-delay: calc(var(--i,0)*55ms);
+}
+
+.dc:hover {
+  box-shadow: 0 16px 30px -16px rgba(23,48,63,.3);
+}
+
+.stats {
+  gap: 10px;
+}
+
+.stats b {
+  font-size: 1.5rem;
+}
+
+.prof img {
+  width: 104px;
+  height: 122px;
+}
+
+.ap>img {
+  width: 70px;
+  height: 80px;
+}
+
+.modal {
+  max-width: 700px;
+  transition: transform .5s cubic-bezier(.2,.9,.25,1.12);
+}
+
+.mg {
+  grid-template-columns: 210px 1fr;
+}
+
+.mb {
+  padding: 22px;
+}
+
+.facts div {
+  padding: 8px;
+  font-size: .78rem;
+}
+
+.facts b {
+  font-size: .95rem;
+}
+
+.sticky {
+  bottom: -22px;
+  margin: 14px -22px -22px;
+  padding: 12px 22px;
+}
+
+.ov {
+  background: rgba(15,35,50,.5);
+}
+
+#mc>* {
+  animation: in .35s both;
+}
+
+.trust {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 10px;
+  margin-top: 44px;
+  text-align: center;
+}
+
+.trust div {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 10px;
+}
+
+.trust b {
+  display: block;
+  font: 600 1.7rem Fraunces,Georgia,serif;
+  color: var(--ac);
+}
+
+.trust span {
+  font-size: .8rem;
+  color: var(--mut);
+}
+
+.how {
+  margin-top: 44px;
+}
+
+.nl.rep {
+  color: var(--ac);
+}
+
+header {
+  view-transition-name: hdr;
+}
+
+.burger {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+@media (max-width:780px) {
+  .mg, .hw {
+    grid-template-columns: 1fr;
+  }
+  .burger {
+    display: block;
+  }
+  .trust {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hero {
+    gap: 28px;
+  }
+  #nl {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px 12px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    opacity: 0;
+    transform: translateY(-8px);
+    pointer-events: none;
+    transition: .25s;
+  }
+  header.open #nl {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .nl {
+    width: 100%;
+    text-align: left;
+    padding: 11px 12px;
+  }
+}
+
+
+/* switch animations off for people who prefer less motion */
+@media (prefers-reduced-motion:reduce) {
+  * {
+    animation: none!important;
+    transition: none!important;
+  }
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*) {
+    animation: none!important;
+  }
+}
+
+
+/* the dummy illustrations (inline SVG) */
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 24px;
+  margin: 18px 0 8px;
+}
+
+.ban {
+  display: grid;
+  grid-template-columns: 1fr 290px;
+  gap: 22px;
+  align-items: center;
+  overflow: hidden;
+}
+
+.ban .art {
+  margin: 0;
+}
+
+.hero {
+  align-items: center;
+}
+
+.cols>* {
+  min-width: 0;
+}
+
+
+/* activity timeline + "my doctors" rows on the patient dashboard */
+.tl {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.tl:first-child {
+  border-top: 0;
+}
+
+.tl i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ac);
+  margin-top: 7px;
+  flex: none;
+}
+
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mini:first-child {
+  border-top: 0;
+}
+
+.mini img {
+  width: 38px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.mini div {
+  flex: 1;
+}
+
+@media (max-width:780px) {
+  .ban {
+    grid-template-columns: 1fr;
+  }
+  .ban .art {
+    max-height: 170px;
+  }
+}
+</style>
+</head>
+<body>
+<!-- top bar: brand name + menu (menu is built by nav() in the script) -->
+<header><div class="wrap bar"><button class="brand" data-act="home" aria-label="DocBridge home">Doc<b>Bridge</b></button><nav id="nl"></nav><button class="burger" data-act="menu" aria-label="Menu" aria-expanded="false">☰</button></div></header>
+<!-- every page is drawn into this tag by render() -->
+<main class="wrap" id="app"></main>
+<!-- demo disclaimer -->
+<footer class="wrap foot">DocBridge uses sample doctors for demonstration. In an emergency, call your local emergency number.</footer>
+<!-- popup (modal) + toast, reused by every popup in the site -->
+<div id="ov" class="ov"><div class="modal card" role="dialog" aria-modal="true"><div id="mc"></div></div></div><div id="toast" class="toast"></div>
+<script>
+
+// small helpers: $ = querySelector, esc = escapes user text so nobody can sneak HTML into the page
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;',
+  '<':'&lt;',
+  '>':'&gt;',
+  '"':'&quot;',
+  "'":'&#39;'
+}[c]));
+
+// specialities shown as chips on the Find page
+const SP=['General Physician','Cardiologist','Dermatologist','Pediatrician','Orthopedic','Gynecologist','Neurologist','Dentist'];
+
+// P = one practice (hospital or clinic) with days and timings
+const P=(type,name,area,addr,days,from,to)=>({
+  type,
+  name,
+  area,
+  addr,
+  days,
+  from,
+  to
+});
+
+// K = one doctor record
+const K=(id,name,spec,qual,exp,fee,rating,tone,about,places,reviews=[])=>({
+  id,
+  name,
+  spec,
+  qual,
+  exp,
+  fee,
+  rating,
+  rc:40,
+  tone,
+  about,
+  places,
+  reviews
+});
+const LV=['Hospital','Lakeview Multispeciality Hospital','Lake Road'],SR=['Hospital','Sunrise Children’s & Neuro Hospital','Green Park'];
+
+// sample doctors (no real backend, so ratings and reviews are made up for the demo)
+const SEED=[
+K('d1','Dr. Ananya Sharma','Cardiologist','MBBS, MD, DM (Cardiology)',14,900,4.8,200,'Preventive heart care, blood pressure management and recovery after cardiac procedures.',[P(...LV,'2nd Floor, Wing B, Lake Road','Mon–Fri','10:00','14:00'),P('Clinic','Sharma Heart Clinic','Green Park','12, Main Market, Green Park','Mon, Wed, Sat','17:00','20:00')],[{
+  n:'Rahul K.',
+  r:5,
+  t:'Explained everything patiently and the wait was short.'
+},{
+  n:'Meera S.',
+  r:5,
+  t:'Clear treatment plan and a very kind approach.'
+}]),
+K('d2','Dr. Rohan Mehta','Dermatologist','MBBS, MD (Dermatology)',9,700,4.6,170,'Acne, hair loss, allergies and cosmetic skin care for all ages.',[P('Clinic','Clear Skin Clinic','Civil Lines','45, Civil Lines Road','Mon–Sat','11:00','15:00')],[{
+  n:'Isha T.',
+  r:5,
+  t:'My skin has improved a lot in two months.'
+}]),
+K('d3','Dr. Priya Nair','Pediatrician','MBBS, DCH, MD (Pediatrics)',11,600,4.9,330,'Newborn care, vaccinations and growth checks. Very gentle with children.',[P(...SR,'Block A, Green Park','Mon–Sat','09:00','13:00'),P('Clinic','Little Steps Clinic','Market Square','8, Market Square','Tue, Thu','16:00','19:00')]),
+K('d4','Dr. Vikram Singh','Orthopedic','MBBS, MS (Orthopedics)',17,1000,4.7,25,'Joint pain, sports injuries, fractures and knee replacement.',[P(...LV,'1st Floor, Lake Road','Mon, Wed, Fri','15:00','19:00')]),
+K('d5','Dr. Kavita Joshi','Gynecologist','MBBS, MS (Obstetrics & Gynecology)',13,800,4.8,290,'Pregnancy care, fertility counselling and women’s health.',[P('Clinic','Motherhood Care Clinic','Civil Lines','21, Civil Lines Road','Mon–Sat','10:00','14:00')]),
+K('d6','Dr. Arjun Rao','Neurologist','MBBS, MD, DM (Neurology)',12,1100,4.7,230,'Migraine, epilepsy, stroke recovery and nerve disorders.',[P(...SR,'Neuro Wing, Green Park','Tue, Thu, Sat','11:00','15:00')]),
+K('d7','Dr. Sana Khan','Dentist','BDS, MDS',8,500,4.5,150,'Painless root canals, braces, whitening and routine dental care.',[P('Clinic','Bright Smile Dental','Market Square','3, Market Square','Mon–Sat','12:00','20:00')]),
+K('d8','Dr. Manish Verma','General Physician','MBBS, MD (Medicine)',20,400,4.6,190,'Fever, infections, diabetes and everyday family health.',[P('Clinic','Verma Family Clinic','Market Square','14, Market Square','Mon–Sat','09:00','13:00'),P(...LV,'Ground Floor, Lake Road','Mon, Thu','17:00','19:00')])];
+
+// text for the "How DocBridge works" section (patients vs doctors)
+const HOW={
+  client:[['Choose a specialist','Tell us which kind of doctor you need, from cardiology to dentistry.',['Eight specialities to start','Filter by locality'],'🔎'],['Compare doctors','Verified doctors appear in a clean grid with experience, fees, ratings and timings.',['Photos and qualifications','Hospital and clinic addresses'],'🧑‍⚕️'],['Book in a minute','Open a profile, pick a location and time slot, and describe your problem.',['Preferred date and time','Add allergies or medicines'],'📅'],['Visit, review, rebook','Leave feedback after your visit, and rebook if your doctor advises a follow-up.',['Star ratings and comments','One-tap follow-up booking'],'⭐']],
+  doctor:[['Create your profile','Add your speciality, qualification, experience, fee and photo.',['Shown to patients instantly','Update any time'],'🩺'],['Add locations and timings','List every hospital and clinic with days and hours.',['Several locations supported','Patients choose a slot inside your hours'],'🏥'],['Manage requests','Confirm or decline appointment requests from one dashboard.',['See the patient’s problem upfront','Live status for every booking'],'📋'],['Advise a follow-up','Mark a visit complete and suggest a revisit after a few days.',['Patients rebook in one tap','Read patient feedback'],'🔁']]
+};
+
+// S = whole app state (doctors, appointments, who is logged in).
+// loaded from localStorage so it survives a refresh
+let S={
+  docs:SEED,
+  apps:[],
+  me:null
+};
+try{
+  const x=JSON.parse(localStorage.getItem('docbridge')||'null');
+  if(x&&x.docs)S=x
+} catch(e){}
+
+// call this after every change so it is stored in the browser
+const save=()=>{
+  try{
+    localStorage.setItem('docbridge',JSON.stringify(S))
+  } catch(e){}
+};
+
+// date helpers - dates are "YYYY-MM-DD" strings so they are easy to compare
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'),today=ymd(new Date());
+const add=(d,n)=>{
+  const x=new Date(d+'T00:00');
+  x.setDate(x.getDate()+n);
+  return ymd(x)
+};
+const dt=d=>new Date(d+'T00:00').toLocaleDateString('en-GB',{
+  day:'numeric',
+  month:'short',
+  year:'numeric'
+});
+const tm=t=>{
+  const[h,m]=t.split(':');
+  return(h%12||12)+':'+m+' '+(+h<12?'AM':'PM')
+};
+
+// makes hourly slots between a location's start and end time
+const slots=p=>{
+  const a=[];
+  for(let h=+p.from.split(':')[0],e=+p.to.split(':')[0];h<e;h++)a.push((h<10?'0':'')+h+':00');
+  return a
+};
+const D=id=>S.docs.find(d=>d.id===id),A=id=>S.apps.find(a=>a.id===id),stars=r=>'★'.repeat(Math.round(r))+'☆'.repeat(5-Math.round(r));
+
+// doctor photo - if none was uploaded we draw a simple SVG avatar
+const av=d=>d.photo||'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140"><rect width="120" height="140" fill="hsl(${d.tone||200} 35% 88%)"/><path d="M18 140c0-36 19-50 42-50s42 14 42 50z" fill="#fff"/><path d="M48 92l12 24 12-24z" fill="hsl(${d.tone||200} 45% 62%)"/><circle cx="60" cy="58" r="24" fill="hsl(25 45% 72%)"/><path d="M35 56c0-26 50-28 50 0-12-12-38-12-50 0z" fill="hsl(${d.tone||200} 30% 24%)"/></svg>`);
+const pl=p=>`<div class="pl"><b>${esc(p.type)}: ${esc(p.name)}</b><br><span class="m">${esc(p.addr)}, ${esc(p.area)}</span><br>🕒 ${esc(p.days)} · ${tm(p.from)} – ${tm(p.to)}</div>`;
+
+// UI state: pfv = past-appointments filter, cur/prev = current and previous page,
+// role = signup role, fs/fa = speciality and area filters, bs = chosen time slot
+let pfv='all',cur='register',prev='',role='',fs='',fa='',bs='',hw={
+  t:'client',
+  i:0
+};
+
+// toast = popup message, show/shut = open and close the modal
+let tt;
+const toast=m=>{
+  const t=$('#toast');
+  t.textContent=m;
+  t.classList.add('on');
+  clearTimeout(tt);
+  tt=setTimeout(()=>t.classList.remove('on'),2400)
+};
+const show=h=>{
+  $('#mc').innerHTML=h;
+  $('#ov').classList.add('on');
+  $('.modal').scrollTop=0
+},shut=()=>$('#ov').classList.remove('on');
+const go=v=>location.hash==='#'+v?render():(location.hash=v);
+
+// ---- VIEWS: each v... function returns an HTML string ----
+function vHow(){
+  const s=HOW[hw.t][hw.i];
+  return `<h2>How DocBridge works</h2><p class="m">Tap a step to see what happens.</p><div class="chips"><button class="chip ${hw.t==='client'?'on':''}" data-act="howt" data-v="client">For patients</button><button class="chip ${hw.t==='doctor'?'on':''}" data-act="howt" data-v="doctor">For doctors</button></div><div class="card hw"><ol>${HOW[hw.t].map((x,i)=>`<li><button class="${i===hw.i?'on':''}" data-act="hows" data-v="${i}"><i>${i+1}</i>${x[0]}</button></li>`).join('')}</ol><div class="hp"><div class="big">${s[3]}</div><h3>${s[0]}</h3><p>${s[1]}</p><ul>${s[2].map(b=>`<li>${b}</li>`).join('')}</ul></div></div>`
+}
+
+// signup form (doctor or patient version depending on role)
+function vRF(){
+  if(!role)return '';
+  const pf=i=>`<div class="full pf"><b>${i?'Second location (optional)':'Main location'}</b></div><label>Type<select name="pt${i}"><option>Hospital<option>Clinic</select></label><label>Name<input name="pn${i}" ${i?'':'required'} placeholder="e.g. City Care Hospital"></label><label>Area or locality<input name="pa${i}" ${i?'':'required'}></label><label>Full address<input name="pd${i}" ${i?'':'required'}></label><label>Days<input name="pdy${i}" placeholder="Mon–Sat"></label><label>Timing<span class="tm"><input type="time" name="pf${i}" value="10:00"><input type="time" name="pto${i}" value="14:00"></span></label>`;
+  return role==='doctor'?`<form id="rform" class="g"><label>Full name<input name="n" required></label><label>Speciality<select name="sp">${SP.map(s=>`<option>${s}`).join('')}</select></label><label>Qualification<input name="q" required placeholder="MBBS, MD"></label><label>Experience (years)<input name="ex" type="number" min="0" required></label><label>Consultation fee (₹)<input name="fee" type="number" min="0" required></label><label>Photo (optional)<input name="photo" type="file" accept="image/*"></label><label class="full">About you<textarea name="ab" rows="2" required></textarea></label>${pf(0)}${pf(1)}<button class="btn full">Create doctor profile</button></form>`:`<form id="rform" class="g"><label>Full name<input name="n" required></label><label>Phone<input name="ph" type="tel" required></label><label>Age<input name="age" type="number" min="0" max="120" required></label><label>Your locality<input name="ar"></label><button class="btn full">Find a doctor</button></form>`
+}
+
+// landing page: hero, illustration, signup card, stats strip, how it works
+function vReg(){
+  return `<div class="hero"><div><h1>Your bridge to the right doctor.</h1><p class="lead">Find trusted doctors near you, see their hospitals, clinics and timings, and book an appointment in minutes.</p>${heroArt()}<ul class="ft"><li>Verified profiles with clinic and hospital timings</li><li>Search by speciality and locality</li><li>Feedback and easy follow-up rebooking</li></ul></div><div class="card"><h2>Join DocBridge</h2><p class="m">Choose how you want to register.</p><div class="roles"><button class="role ${role==='doctor'?'on':''}" data-act="role" data-v="doctor"><span>🩺</span><b>Register as a doctor</b><small>Create your public profile</small></button><button class="role ${role==='client'?'on':''}" data-act="role" data-v="client"><span>🙋</span><b>Register as a client</b><small>Find and book doctors</small></button></div><p class="m" style="margin-top:12px">Registration takes about two minutes.</p><p class="m c">Just looking? Try the <a href="#" data-act="demo" data-v="client">demo patient</a> or <a href="#" data-act="demo" data-v="doctor">demo doctor</a>.</p></div></div><section class="trust">${[['1200','+','Verified doctors'],['48000','+','Appointments booked'],['4.8','★','Average patient rating'],['96','%','Requests confirmed within a day']].map(([n,s,l])=>`<div><b data-n="${n}" data-s="${s}">${n}${s}</b><span>${l}</span></div>`).join('')}</section><section class="how" id="how">${vHow()}</section>`
+}
+
+// one doctor card in the search results
+const dcard=(d,i)=>{
+  const p=d.places[0];
+  return `<article class="card dc" style="--i:${i}" tabindex="0" data-act="open" data-id="${d.id}"><img src="${av(d)}" alt="${esc(d.name)}"><div class="in"><span class="pill">${esc(d.spec)}</span><h3>${esc(d.name)}</h3><div class="m">${d.exp} yrs · <span class="gold">★ ${d.rating||'New'}</span> · ₹${d.fee}</div><div class="m">📍 ${esc(p.name)}, ${esc(p.area)}<br>🕒 ${esc(p.days)} · ${tm(p.from)}–${tm(p.to)}</div></div></article>`
+};
+
+// Find doctors page - pick a speciality, optionally filter by locality
+function vFind(){
+  const areas=[...new Set(S.docs.flatMap(d=>d.places.map(p=>p.area)))].sort(),h=`<div class="card ban"><div><h1>Which specialist are you looking for?</h1><p class="m">Pick a speciality and we will show every verified doctor.</p><div class="chips" style="margin-top:16px">${SP.map(s=>`<button class="chip ${fs===s?'on':''}" data-act="spec" data-v="${s}">${s}</button>`).join('')}</div></div>${clientArt()}</div>`;
+  if(!fs)return h+`<div class="card empty" style="margin-top:24px">🩺 Choose a speciality above to see doctors.</div>`;
+  const L=S.docs.filter(d=>d.spec===fs&&(!fa||d.places.some(p=>p.area===fa)));
+  return h+`<div class="row" style="margin-top:26px"><h2>${L.length} ${esc(fs)} ${L.length==1?'doctor':'doctors'}</h2><select id="area" style="width:auto"><option value="">All localities${areas.map(a=>`<option ${a===fa?'selected':''}>${esc(a)}`).join('')}</select></div>${L.length?`<div class="grid">${L.map(dcard).join('')}</div>`:`<div class="card empty">No doctors in this locality yet. Try another locality.</div>`}`
+}
+
+// doctor profile popup
+function vDoc(d){
+  return `<div class="mg"><div class="ph"><img src="${av(d)}" alt="${esc(d.name)}"></div><div class="mb"><button class="x" data-act="close" aria-label="Close">✕</button><span class="pill">${esc(d.spec)}</span><h2>${esc(d.name)}</h2><div class="m">${esc(d.qual)}</div><div class="facts"><div><b>${d.exp} yrs</b>experience</div><div><b>${d.rating||'New'} ★</b>rating</div><div><b>₹${d.fee}</b>consultation</div></div><p>${esc(d.about)}</p><h3>Locations and timings</h3>${d.places.map(pl).join('<br>')}<h3>Patient reviews</h3>${d.reviews.length?d.reviews.slice(0,4).map(r=>`<div class="rv"><b>${esc(r.n)}</b> <span class="gold">${stars(r.r)}</span><br>${esc(r.t)}</div>`).join(''):'<p class="m">No written reviews yet.</p>'}<p class="m" style="margin-top:14px"><a href="#" data-act="report" data-id="${d.id}">Report this profile</a></p><div class="sticky"><button class="btn" data-act="book" data-id="${d.id}">Book appointment</button></div></div></div>`
+}
+
+// booking form popup
+function vBook(d,pre={}){
+  const m=S.me||{};
+  return `<div class="mb"><button class="x" data-act="close" aria-label="Close">✕</button><button class="nl" data-act="open" data-id="${d.id}">← Back to profile</button><h2>Book with ${esc(d.name)}</h2><form id="bform" class="g" data-id="${d.id}"><label>Full name<input name="n" required value="${esc(m.name)}"></label><label>Phone<input name="ph" type="tel" required value="${esc(m.phone)}"></label><label>Age<input name="age" type="number" min="0" max="120" required value="${esc(m.age)}"></label><label>Gender<select name="g"><option>Female<option>Male<option>Other</select></label><label>Visit type<select name="v"><option ${pre.v!=='Follow-up'?'selected':''}>First visit<option ${pre.v==='Follow-up'?'selected':''}>Follow-up</select></label><label>Location<select name="pl" id="plsel">${d.places.map((p,i)=>`<option value="${i}">${esc(p.name)} (${esc(p.days)})`).join('')}</select></label><label>Preferred date<input id="dtin" name="dt" type="date" required min="${today}" value="${pre.dt&&pre.dt>=today?pre.dt:''}"></label><div class="lb">Preferred time<div class="chips" id="slots"></div></div><label class="full">Describe your problem<textarea name="pr" rows="3" required placeholder="Symptoms, how long you have had them, anything the doctor should know"></textarea></label><label class="full">Other information (allergies, medicines, reports)<textarea name="ot" rows="2"></textarea></label><button class="btn full">Send booking request</button></form></div>`
+}
+
+// checks whether the doctor works on the chosen date. Understands "Mon–Sat" ranges
+// and "Mon, Wed, Sat" lists. If the text is not understood we just allow the date.
+const DN=['sun','mon','tue','wed','thu','fri','sat'],ix=x=>DN.indexOf(x.trim().slice(0,3).toLowerCase());
+const works=(p,x)=>{
+  const g=new Date(x+'T00:00').getDay(),t=p.days||'';
+  let o=null;
+  if(/[–-]/.test(t)&&!t.includes(',')){
+    const[a,b]=t.split(/[–-]/).map(ix);
+    if(a>-1&&b>-1)o=a<=b?g>=a&&g<=b:g>=a||g<=b
+  } else{
+    const l=t.split(',').map(ix).filter(i=>i>-1);
+    if(l.length)o=l.includes(g)
+  }
+  return o??true
+};
+
+// draws the time slot buttons. Slots already taken are disabled.
+// (ex = the appointment being rescheduled so it does not block itself)
+const fill=(d,i,ex)=>{
+  bs='';
+  const dv=$('#slots').closest('form').querySelector('[name=dt]').value,p=d.places[i];
+  let h;
+  if(dv&&!works(p,dv))h='<span class="m">Doctor is not available that day. Please pick another date.</span>';
+  else{
+    const tk=S.apps.filter(a=>a.doc===d.id&&a.dt===dv&&a.id!==ex&&a.st!=='cancelled'&&a.pl===p.name+', '+p.area).map(a=>a.sl);
+    h=slots(p).map(x=>`<button type="button" class="chip" ${tk.includes(x)?'disabled style="opacity:.4;text-decoration:line-through"':'data-act="slot" data-v="'+x+'"'}>${tm(x)}</button>`).join('')
+  }
+  $('#slots').innerHTML=h
+};
+const openBook=(d,pre)=>{
+  show(vBook(d,pre));
+  fill(d,0)
+};
+
+// one request card on the DOCTOR dashboard (confirm / decline / mark visited)
+const arow=a=>`<div class="card"><div class="row"><b>${esc(a.n)}</b><span class="pill ${a.st}">${a.st}</span></div><div class="m">${esc(a.age)} yrs · ${esc(a.g)} · ${esc(a.v)} · ${esc(a.ph)}</div><div>📅 ${dt(a.dt)} at ${tm(a.sl)}<br>📍 ${esc(a.pl)}</div><p class="m">“${esc(a.pr)}”${a.ot?'<br>Other info: '+esc(a.ot):''}</p>${a.st==='pending'?`<button class="btn sm" data-act="st" data-id="${a.id}" data-v="confirmed">Confirm</button> <button class="btn ghost sm" data-act="st" data-id="${a.id}" data-v="cancelled">Decline</button>`:a.st==='confirmed'?`<div class="row2"><select id="fu-${a.id}"><option value="0">No follow-up needed<option value="3">Revisit after 3 days<option value="7">Revisit after 7 days<option value="15">Revisit after 15 days<option value="30">Revisit after 30 days</select><button class="btn sm" data-act="done" data-id="${a.id}">Mark visited</button></div>`:a.fu?`<div class="note">Follow-up advised after ${a.fu} days</div>`:''}${a.fb?`<div class="rv"><span class="gold">${stars(a.fb.r)}</span> ${esc(a.fb.t)}</div>`:''}</div>`;
+
+// doctor dashboard
+function vDash(d){
+  const L=S.apps.filter(a=>a.doc===d.id),c=s=>L.filter(a=>a.st===s).length;
+  return `<div class="card prof"><img src="${av(d)}" alt=""><div><span class="pill">Visible to patients</span><h1 style="font-size:2rem;margin-top:8px">${esc(d.name)}</h1><div class="m">${esc(d.spec)} · ${esc(d.qual)}</div><p>${esc(d.about)}</p><div class="m">${d.exp} years experience · ₹${d.fee} consultation</div></div></div><div class="stats">${[['Requests',L.length],['Pending',c('pending')],['Confirmed',c('confirmed')],['Rating',d.rating||'New']].map(([k,v])=>`<div class="card"><b>${v}</b>${k}</div>`).join('')}</div><div class="cols"><section><h2>Appointment requests</h2>${L.length?L.map(arow).join(''):'<div class="card empty">No requests yet. Book as a patient and it will appear here.</div>'}</section><aside><h2>Locations and timings</h2>${d.places.map(p=>`<div class="card">${pl(p)}</div>`).join('')}<h2>Patient feedback</h2><div class="card">${d.reviews.length?d.reviews.slice(0,4).map(r=>`<div class="rv"><b>${esc(r.n)}</b> <span class="gold">${stars(r.r)}</span><br>${esc(r.t)}</div>`).join(''):'<span class="m">No feedback yet.</span>'}</div></aside></div>`
+}
+
+// dummy illustrations drawn with inline SVG, so no image files are needed
+const heroArt=()=>`<svg class="art" viewBox="0 0 480 310" role="img" aria-label="Doctor and patient connected by a bridge, with a confirmed appointment"><rect width="480" height="310" rx="26" fill="#D9EAF6"/><circle cx="400" cy="70" r="70" fill="#fff" opacity=".5"/><circle cx="60" cy="270" r="50" fill="#fff" opacity=".5"/><path d="M60 238Q240 90 420 238" fill="none" stroke="#19647F" stroke-width="3.5"/><g stroke="#19647F" stroke-width="2" opacity=".5"><path d="M100 209V238M140 187V238M180 172V238M220 165V238M260 165V238M300 172V238M340 187V238M380 209V238"/></g><path d="M30 238H450" stroke="#19647F" stroke-width="6" stroke-linecap="round"/><path d="M30 264q15-8 30 0${'t30 0 '.repeat(13)}" fill="none" stroke="#B9D6EA" stroke-width="3"/><path d="M110 238V196Q110 168 140 168Q170 168 170 196V238Z" fill="#fff" stroke="#BBD3E4"/><circle cx="140" cy="148" r="21" fill="#17303F"/><circle cx="140" cy="153" r="19" fill="#F2C9A5"/><path d="M128 176q0 22 12 22t12-22" fill="none" stroke="#19647F" stroke-width="3"/><path d="M312 238V198Q312 170 340 170Q368 170 368 198V238Z" fill="#7FB3CF"/><circle cx="340" cy="149" r="20" fill="#3A2A22"/><circle cx="340" cy="154" r="18" fill="#E8B98F"/><rect x="354" y="196" width="22" height="36" rx="5" fill="#17303F"/><rect x="357" y="200" width="16" height="26" rx="3" fill="#fff"/><path d="M361 213l3 3 6-7" fill="none" stroke="#19647F" stroke-width="2"/><rect x="170" y="26" width="140" height="80" rx="14" fill="#FBFAF6" stroke="#CFE0EC"/><path d="M170 50V40a14 14 0 0 1 14-14h112a14 14 0 0 1 14 14v10z" fill="#19647F"/><g font-family="DM Sans,sans-serif"><text x="184" y="43" font-size="11" fill="#fff" font-weight="700">Appointment</text><text x="184" y="72" font-size="12" fill="#17303F" font-weight="700">Dr. Sharma · 10:30 AM</text><text x="184" y="92" font-size="11" fill="#2E7D5B" font-weight="700">✓ Confirmed</text></g><circle cx="52" cy="70" r="22" fill="#fff"/><path d="M52 59v22M41 70h22" stroke="#19647F" stroke-width="5" stroke-linecap="round"/></svg>`;
+const clientArt=()=>`<svg class="art" viewBox="0 0 360 240" role="img" aria-label="Patient booking an appointment on a phone"><rect width="360" height="240" rx="22" fill="#D9EAF6"/><circle cx="300" cy="40" r="46" fill="#fff" opacity=".5"/><rect x="40" y="26" width="104" height="188" rx="16" fill="#FBFAF6" stroke="#19647F" stroke-width="3"/><rect x="52" y="42" width="80" height="18" rx="6" fill="#19647F"/><g fill="#CFE0EC"><rect x="52" y="72" width="22" height="22" rx="5"/><rect x="79" y="72" width="22" height="22" rx="5"/><rect x="106" y="72" width="22" height="22" rx="5"/><rect x="52" y="100" width="22" height="22" rx="5"/><rect x="106" y="100" width="22" height="22" rx="5"/></g><rect x="79" y="100" width="22" height="22" rx="5" fill="#19647F"/><path d="M84 111l4 4 8-9" fill="none" stroke="#fff" stroke-width="2.5"/><rect x="52" y="178" width="80" height="22" rx="8" fill="#19647F"/><rect x="170" y="30" width="150" height="36" rx="12" fill="#FBFAF6" stroke="#CFE0EC"/><text x="182" y="52" font-family="DM Sans,sans-serif" font-size="12" font-weight="700" fill="#17303F">Next visit · 10:30 AM</text><path d="M205 214V172Q205 134 250 134Q295 134 295 172V214Z" fill="#19647F"/><circle cx="250" cy="102" r="27" fill="#3A2A22"/><circle cx="250" cy="108" r="24" fill="#E8B98F"/></svg>`;
+
+// first weekday at least n days from today (used for demo data)
+const wd=n=>{
+  let d=add(today,n);
+  while([0,6].includes(new Date(d+'T00:00').getDay()))d=add(d,1);
+  return d
+};
+
+// adds a few fake appointments for the demo patient (only once)
+const seed=()=>{
+  if(S.apps.some(a=>a.id==='seed1'))return;
+  const T=n=>Date.now()-n*864e5,mk=(id,doc,pl,dd,sl,st,pr,x)=>({
+    id,
+    doc,
+    n:'Demo Patient',
+    ph:'9999900000',
+    age:'28',
+    g:'Female',
+    v:'First visit',
+    pl,
+    dt:dd,
+    sl,
+    pr,
+    ot:'',
+    st,
+    fu:0,
+    fb:null,
+    mine:1,
+    ...x
+  });
+  S.apps.unshift(mk('seed1','d1','Lakeview Multispeciality Hospital, Lake Road',wd(4),'11:00','confirmed','Chest tightness while climbing stairs.',{
+    hist:[{
+      at:T(1),
+      t:'Doctor confirmed your visit'
+    },{
+      at:T(2),
+      t:'Appointment requested'
+    }]
+  }),mk('seed2','d8','Verma Family Clinic, Market Square',wd(9),'10:00','pending','Fever and body ache for three days.',{
+    hist:[{
+      at:T(0),
+      t:'Appointment requested'
+    }]
+  }),mk('seed3','d2','Clear Skin Clinic, Civil Lines',add(today,-21),'12:00','completed','Persistent acne on the cheeks.',{
+    fu:15,
+    hist:[{
+      at:T(21),
+      t:'Visit completed'
+    },{
+      at:T(26),
+      t:'Appointment requested'
+    }]
+  }),mk('seed4','d7','Bright Smile Dental, Market Square',add(today,-50),'14:00','completed','Routine dental check-up.',{
+    fb:{
+      r:5,
+      t:'Quick and painless.'
+    },
+    hist:[{
+      at:T(50),
+      t:'Visit completed'
+    }]
+  }),mk('seed5','d4','Lakeview Multispeciality Hospital, Lake Road',add(today,-35),'15:00','cancelled','Mild knee pain after running.',{
+    hist:[{
+      at:T(37),
+      t:'You cancelled this appointment'
+    }]
+  }));
+  save()
+};
+
+// finds which location of a doctor an appointment is at
+const rpi=(d,a)=>Math.max(0,d.places.findIndex(p=>p.name+', '+p.area===a.pl));
+
+// reschedule popup
+const vRs=a=>{
+  const d=D(a.doc);
+  return `<div class="mb"><button class="x" data-act="close" aria-label="Close">✕</button><h2>Reschedule appointment</h2><p class="m">${esc(d.name)} · ${esc(d.spec)}</p><div class="note">Current: <b>${dt(a.dt)} at ${tm(a.sl)}</b><br>${esc(a.pl)}</div><form id="rsform" class="g" data-id="${d.id}" data-ex="${a.id}"><label>Location<select name="pl" id="plsel">${d.places.map((p,i)=>`<option value="${i}" ${i===rpi(d,a)?'selected':''}>${esc(p.name)} (${esc(p.days)})`).join('')}</select></label><label>New date<input id="dtin" name="dt" type="date" required min="${today}"></label><div class="lb full">New time<div class="chips" id="slots"></div></div><button class="btn full">Confirm new time</button></form><p class="m">The doctor will be asked to reconfirm the new time.</p></div>`
+};
+
+// star rating + feedback box
+const fbBox=a=>`<div class="note" data-fb="${a.id}"><b>How was your visit?</b><div class="st" data-val="0">${[1,2,3,4,5].map(n=>`<button data-act="star" data-v="${n}" aria-label="${n} stars">★</button>`).join('')}</div><textarea rows="2" placeholder="Share a few words"></textarea><div class="row2"><button class="btn sm" data-act="fb" data-id="${a.id}">Send feedback</button></div></div>`;
+
+// PATIENT dashboard: upcoming, past, follow-ups, summary, my doctors, activity.
+// cap() builds one appointment card
+function vCDash(){
+  const m=S.me||{},fn=(m.name||'there').split(' ')[0],M=S.apps.filter(a=>a.mine&&D(a.doc)),
+  up=M.filter(a=>a.st==='pending'||a.st==='confirmed').sort((a,b)=>(a.dt+a.sl).localeCompare(b.dt+b.sl)),
+  past=M.filter(a=>a.st==='completed'||a.st==='cancelled').sort((a,b)=>b.dt.localeCompare(a.dt)),pv=pfv==='all'?past:past.filter(a=>a.st===pfv),
+  fus=M.filter(a=>a.st==='completed'&&a.fu&&!M.some(b=>b.id!==a.id&&b.doc===a.doc&&b.v==='Follow-up'&&b.dt>=a.dt&&b.st!=='cancelled')),due=fus.map(a=>a.id),
+  dn=M.filter(a=>a.st==='completed'),docs=[...new Set(M.map(a=>a.doc))].map(D),nx=up[0],
+  ev=M.flatMap(a=>(a.hist||[]).map(h=>({
+    ...h,
+    d:D(a.doc).name
+  }))).sort((a,b)=>b.at-a.at).slice(0,6),
+  cap=(a,ps)=>{
+    const d=D(a.doc);
+    return `<div class="card ap"><img src="${av(d)}" alt=""><div><div class="row"><h3 style="margin:0">${esc(d.name)}</h3><span class="pill ${a.st}">${a.st}</span></div><div class="m">${esc(d.spec)} · ${esc(a.v)}${a.rs?` · rescheduled ${a.rs}×`:''}</div>📅 ${dt(a.dt)} at ${tm(a.sl)}${!ps&&a.dt<today?' <span class="pill pending">Date passed</span>':''}<br>📍 ${esc(a.pl)}${a.st==='pending'?'<div class="note m">Waiting for the doctor to confirm.</div>':''}${ps&&a.st==='completed'&&a.fu?`<div class="note">Follow-up advised after ${a.fu} days.</div>`:''}<div class="row2">${ps?`<button class="btn ghost sm" data-act="book" data-id="${a.doc}">Book again</button>`:`<button class="btn sm" data-act="resched" data-id="${a.id}">Reschedule</button><button class="btn ghost sm" data-act="cancelapp" data-id="${a.id}">Cancel</button>`}${due.includes(a.id)?`<button class="btn sm" data-act="rebook" data-id="${a.id}">Book follow-up</button>`:''}</div>${ps&&a.st==='completed'?(a.fb?`<div class="rv"><span class="gold">${stars(a.fb.r)}</span> Thanks for your feedback.</div>`:fbBox(a)):''}</div></div>`
+  };
+  return `<div class="card ban"><div><span class="pill">Patient dashboard</span><h1 style="margin-top:8px">Hello, ${esc(fn)}</h1>${nx?`<p class="lead">Next visit: <b>${esc(D(nx.doc).name)}</b>, ${dt(nx.dt)} at ${tm(nx.sl)} <span class="pill ${nx.st}">${nx.st}</span></p>`:'<p class="lead">Nothing scheduled. Find a doctor to book your next visit.</p>'}<div class="row2"><button class="btn" data-act="go" data-v="find">Find a doctor</button>${nx?`<button class="btn ghost" data-act="resched" data-id="${nx.id}">Reschedule next visit</button>`:''}</div></div>${clientArt()}</div>
+<div class="stats">${[['Confirmed',up.filter(a=>a.st==='confirmed').length],['Awaiting doctor',up.filter(a=>a.st==='pending').length],['Visits completed',dn.length],['Follow-ups due',fus.length]].map(([k,v])=>`<div class="card"><b>${v}</b>${k}</div>`).join('')}</div>
+<div class="cols"><section><h2>Upcoming appointments</h2>${up.length?up.map(a=>cap(a)).join(''):'<div class="card empty">No upcoming appointments. <a href="#find">Find a doctor</a> to book one.</div>'}<div class="row" style="margin:22px 0 14px"><h2 style="margin:0">Past appointments</h2><div class="chips">${[['all','All'],['completed','Completed'],['cancelled','Cancelled']].map(([k,l])=>`<button class="chip ${pfv===k?'on':''}" data-act="pf" data-v="${k}">${l}</button>`).join('')}</div></div>${pv.length?pv.map(a=>cap(a,1)).join(''):'<div class="card empty">Nothing here yet.</div>'}</section>
+<aside><h2>Follow-up reminders</h2>${fus.length?fus.map(a=>`<div class="card"><b>${esc(D(a.doc).name)}</b><div class="m">Advised around ${dt(add(a.dt,a.fu))}</div><button class="btn sm" style="margin-top:8px" data-act="rebook" data-id="${a.id}">Book follow-up</button></div>`).join(''):'<div class="card empty">No follow-ups due.</div>'}<h2>Health summary</h2><div class="card"><div class="row"><span class="m">Doctors seen</span><b>${docs.length}</b></div><div class="row"><span class="m">Consultation fees</span><b>₹${dn.reduce((t,a)=>t+D(a.doc).fee,0)}</b></div><div class="row"><span class="m">Times rescheduled</span><b>${M.reduce((t,a)=>t+(a.rs||0),0)}</b></div></div><h2>My doctors</h2><div class="card">${docs.length?docs.map(d=>`<div class="mini"><img src="${av(d)}" alt=""><div><b>${esc(d.name)}</b><br><span class="m">${esc(d.spec)}</span></div><button class="btn ghost sm" data-act="book" data-id="${d.id}">Book</button></div>`).join(''):'<span class="m">Doctors you book will appear here.</span>'}</div><h2>Recent activity</h2><div class="card">${ev.length?ev.map(e=>`<div class="tl"><i></i><div><b>${esc(e.t)}</b><br><span class="m">${esc(e.d)} · ${new Date(e.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span></div></div>`).join(''):'<span class="m">No activity yet.</span>'}</div></aside></div>`
+}
+
+// top menu changes depending on who is logged in
+function nav(){
+  const m=S.me,l=[['register','Home'],...(!m?[]:m.role==='client'?[['dashboard','Dashboard'],['find','Find doctors']]:[['dashboard','Dashboard']])];
+  $('#nl').innerHTML=l.map(([k,t])=>`<button class="nl ${cur===k?'on':''}" data-act="go" data-v="${k}">${t}</button>`).join('')+'<button class="nl rep" data-act="report">⚑ Report</button>'+(m?'<button class="nl" data-act="out">Sign out</button>':'')
+}
+
+// tiny hash router (#register, #find, #dashboard) that also blocks pages you should not see
+function render(){
+  let v=location.hash.slice(1)||'register';
+  const m=S.me;
+  if(v==='appointments')v='dashboard';
+  if(v==='find'&&m?.role!=='client')v='register';
+  if(v==='dashboard'&&!(m?.role==='client'||(m?.role==='doctor'&&D(m.id))))v='register';
+  const V={
+    register:vReg,
+    find:vFind,
+    dashboard:()=>m.role==='doctor'?vDash(D(m.id)):vCDash()
+  };
+  if(!V[v])v='register';
+  const up=()=>{
+    cur=v;
+    $('#app').innerHTML=V[v]();
+    nav();
+    if(v==='register')cnt();
+    $('header').classList.remove('open');
+    $('.burger').textContent='☰'
+  },ch=v!==prev,fi=!prev;
+  prev=v;
+  if(ch&&!fi&&document.startViewTransition)document.startViewTransition(up);
+  else up();
+  if(ch)scrollTo(0,0)
+}
+
+// report-an-issue popup
+const vRep=(did='')=>`<div class="mb"><button class="x" data-act="close" aria-label="Close">✕</button><h2>Report an issue</h2><p class="m">Tell us what went wrong. We review every report.</p><form id="repf" class="g"><label>What are you reporting?<select name="k"><option>Incorrect doctor information<option>Problem with an appointment<option>Unprofessional behaviour<option>Website bug<option>Something else</select></label><label>Doctor (optional)<select name="d"><option value="">None${S.docs.map(d=>`<option value="${d.id}" ${d.id===did?'selected':''}>${esc(d.name)}`).join('')}</select></label><label class="full">Details<textarea name="t" rows="4" required placeholder="What happened?"></textarea></label><button class="btn full">Submit report</button></form></div>`;
+
+// count-up animation for the numbers in the stats strip
+const cnt=()=>document.querySelectorAll('[data-n]').forEach(el=>{
+  const n=+el.dataset.n,s=el.dataset.s,dc=n%1?1:0;
+  let t0;
+  const f=t=>{
+    t0??=t;
+    const p=Math.min((t-t0)/1300,1),v=n*(1-Math.pow(1-p,3));
+    el.textContent=v.toFixed(dc).replace(/\B(?=(\d{3})+(?!\d))/g,',')+s;
+    if(p<1)requestAnimationFrame(f)
+  };
+  requestAnimationFrame(f)
+});
+
+// reads an uploaded photo as base64 (only under ~400KB so localStorage does not fill up)
+const rd=f=>f&&f.size&&f.size<4e5?new Promise(r=>{
+  const x=new FileReader();
+  x.onload=()=>r(x.result);
+  x.readAsDataURL(f)
+}):'';
+
+// ---- EVENTS ----
+// one click listener for the whole page. Buttons have a data-act name, we look it up in X below
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');
+  if(!t){
+    if(e.target.id==='ov')shut();
+    return
+  }
+  const a=t.dataset.act,v=t.dataset.v,id=t.dataset.id;
+  if(t.tagName==='A')e.preventDefault();
+  const X={
+    go:()=>go(v),
+    // patient opens the reschedule popup
+    resched:()=>{
+      const a=A(id),d=D(a.doc);
+      show(vRs(a));
+      fill(d,rpi(d,a),a.id)
+    },
+    // patient cancels an appointment
+    cancelapp:()=>{
+      const x=A(id);
+      x.st='cancelled';
+      (x.hist=x.hist||[]).unshift({
+        at:Date.now(),
+        t:'You cancelled this appointment'
+      });
+      save();
+      render();
+      toast('Appointment cancelled')
+    },
+    pf:()=>{
+      pfv=v;
+      render()
+    },
+    home:()=>go('register'),
+    out:()=>{
+      S.me=null;
+      save();
+      role='';
+      go('register')
+    },
+    role:()=>{
+      role=v;
+      show(`<div class="mb"><button class="x" data-act="close" aria-label="Close">✕</button><h2>${v==='doctor'?'Create your doctor profile':'Create your client account'}</h2><p class="m">${v==='doctor'?'Patients will see these details on your public profile.':'We use these details to pre-fill your bookings.'}</p>${vRF()}</div>`)
+    },
+    menu:()=>{
+      const h=$('header'),o=h.classList.toggle('open');
+      t.textContent=o?'✕':'☰';
+      t.setAttribute('aria-expanded',o)
+    },
+    report:()=>show(vRep(id)),
+    // demo login (the demo patient gets sample appointments)
+    demo:()=>{
+      if(v!=='doctor')seed();
+      S.me=v==='doctor'?{
+        role:'doctor',
+        id:'d1'
+      }:{
+        role:'client',
+        name:'Demo Patient',
+        phone:'9999900000',
+        age:'28'
+      };
+      save();
+      go('dashboard')
+    },
+    howt:()=>{
+      hw={
+        t:v,
+        i:0
+      };
+      $('#how').innerHTML=vHow()
+    },
+    hows:()=>{
+      hw.i=+v;
+      $('#how').innerHTML=vHow()
+    },
+    spec:()=>{
+      fs=v;
+      fa='';
+      render()
+    },
+    open:()=>show(vDoc(D(id))),
+    close:shut,
+    book:()=>openBook(D(id)),
+    slot:()=>{
+      bs=v;
+      document.querySelectorAll('#slots .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===v))
+    },
+    // doctor confirms or declines a request
+    st:()=>{
+      const x=A(id);
+      x.st=v;
+      (x.hist=x.hist||[]).unshift({
+        at:Date.now(),
+        t:v==='confirmed'?'Doctor confirmed your visit':'Doctor declined the request'
+      });
+      save();
+      render()
+    },
+    // doctor marks the visit done and picks follow-up days
+    done:()=>{
+      const x=A(id);
+      x.st='completed';
+      x.fu=+$('#fu-'+id).value;
+      (x.hist=x.hist||[]).unshift({
+        at:Date.now(),
+        t:'Visit completed'
+      });
+      save();
+      render();
+      toast('Visit marked complete')
+    },
+    // follow-up booking, pre-fills the suggested date
+    rebook:()=>{
+      const x=A(id);
+      openBook(D(x.doc),{
+        v:'Follow-up',
+        dt:add(x.dt,x.fu)
+      })
+    },
+    star:()=>{
+      const b=t.parentNode;
+      b.dataset.val=v;
+      [...b.children].forEach((s,i)=>s.classList.toggle('on',i<v))
+    },
+    // saves feedback and updates the doctor's average rating
+    fb:()=>{
+      const box=t.closest('[data-fb]'),r=+box.querySelector('.st').dataset.val;
+      if(!r)return toast('Please choose a star rating');
+      const x=A(id),d=D(x.doc),tx=box.querySelector('textarea').value.trim();
+      x.fb={
+        r,
+        t:tx||'No comment'
+      };
+      d.reviews.unshift({
+        n:x.n,
+        r,
+        t:tx||'Thanks for the visit!'
+      });
+      d.rating=Math.round((d.rating*(d.rc||0)+r)/((d.rc||0)+1)*10)/10;
+      d.rc=(d.rc||0)+1;
+      save();
+      render();
+      toast('Thank you for your feedback')
+    }
+  };
+  X[a]&&X[a]()
+});
+
+// changing location or date redraws the time slots
+document.addEventListener('change',e=>{
+  if(e.target.id==='area'){
+    fa=e.target.value;
+    render()
+  }
+  if(e.target.id==='plsel'||e.target.id==='dtin'){
+    const f=e.target.form;
+    fill(D(f.dataset.id),+f.querySelector('#plsel').value,f.dataset.ex)
+  }
+});
+
+// every form is handled here: signup, reschedule, report, booking
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=e.target,v=Object.fromEntries(new FormData(f));
+  if(f.id==='rform'){
+    if(role==='doctor'){
+      const ph=await rd(v.photo),pls=[0,1].filter(i=>v['pn'+i]).map(i=>P(v['pt'+i],v['pn'+i],v['pa'+i],v['pd'+i]||v['pa'+i],v['pdy'+i]||'Mon–Sat',v['pf'+i]||'09:00',v['pto'+i]||'13:00'));
+      const d={
+        id:'d'+Date.now(),
+        name:/^dr/i.test(v.n)?v.n:'Dr. '+v.n,
+        spec:v.sp,
+        qual:v.q,
+        exp:+v.ex,
+        fee:+v.fee,
+        rating:0,
+        rc:0,
+        tone:Math.floor(Math.random()*360),
+        about:v.ab,
+        places:pls,
+        reviews:[],
+        photo:ph
+      };
+      S.docs.unshift(d);
+      S.me={
+        role:'doctor',
+        id:d.id
+      }
+    }
+    else S.me={
+      role:'client',
+      name:v.n,
+      phone:v.ph,
+      age:v.age
+    };
+    save();
+    shut();
+    go('dashboard')
+  }
+  else if(f.id==='rsform'){
+    if(!bs)return toast('Please pick a new time');
+    const a=A(f.dataset.ex),d=D(a.doc),p=d.places[+v.pl];
+    if(!works(p,v.dt))return toast('Doctor is not available that day. Pick another date.');
+    const old=dt(a.dt)+' at '+tm(a.sl);
+    a.dt=v.dt;
+    a.sl=bs;
+    a.pl=p.name+', '+p.area;
+    a.st='pending';
+    a.rs=(a.rs||0)+1;
+    (a.hist=a.hist||[]).unshift({
+      at:Date.now(),
+      t:'Rescheduled from '+old
+    });
+    save();
+    shut();
+    render();
+    toast('Rescheduled. Waiting for the doctor to reconfirm.')
+  }
+  else if(f.id==='repf'){
+    S.reports=[...(S.reports||[]),{
+      ...v,
+      at:Date.now()
+    }];
+    save();
+    shut();
+    toast('Report sent. Thank you for helping us improve.')
+  } else if(f.id==='bform'){
+    if(!bs)return toast('Please pick a preferred time');
+    const d=D(f.dataset.id),p=d.places[+v.pl];
+    if(!works(p,v.dt))return toast('Doctor is not available that day. Pick another date.');
+    S.apps.unshift({
+      id:'a'+Date.now(),
+      doc:d.id,
+      n:v.n,
+      ph:v.ph,
+      age:v.age,
+      g:v.g,
+      v:v.v,
+      pl:p.name+', '+p.area,
+      dt:v.dt,
+      sl:bs,
+      pr:v.pr,
+      ot:v.ot,
+      st:'pending',
+      fu:0,
+      fb:null,
+      mine:1,
+      hist:[{
+        at:Date.now(),
+        t:'Appointment requested'
+      }]
+    });
+    if(S.me?.role!=='doctor')S.me={
+      role:'client',
+      name:v.n,
+      phone:v.ph,
+      age:v.age
+    };
+    save();
+    show(`<div class="mb done"><div class="big">✅</div><h2>Request sent</h2><p class="m">${esc(d.name)} will confirm your visit on ${dt(v.dt)} at ${tm(bs)}.</p><button class="btn" data-act="close">Done</button> <button class="btn ghost" data-act="gotoapps">Open my dashboard</button></div>`);
+    if(cur==='dashboard')render()
+  }
+});
+
+// "Open my dashboard" button in the booking success popup
+document.addEventListener('click',e=>{
+  if(e.target.dataset.act==='gotoapps'){
+    shut();
+    go('dashboard')
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')shut();
+  if(e.key==='Enter'&&e.target.classList.contains('dc'))e.target.click()
+});
+
+// start the app
+addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>
